@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Sync, Syntax, Python, JSON & Link Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run repository validator
+        run: python tools/sync_common.py --check
+
+  compile-matrix:
+    name: Compile (${{ matrix.sketch }} @ ${{ matrix.board_name }})
+    runs-on: ubuntu-latest
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sketch: BoardDoctor
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: BoardDoctor
+            fqbn: esp32:esp32:esp32s3
+            board_name: ESP32-S3
+          - sketch: BoardDoctor
+            fqbn: esp32:esp32:esp32c3
+            board_name: ESP32-C3
+          - sketch: WiFiSpectrumAnalyzer
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: WiFiSpectrumAnalyzer
+            fqbn: esp32:esp32:esp32s3
+            board_name: ESP32-S3
+          - sketch: TelemetryHub
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: TelemetryHub
+            fqbn: esp32:esp32:esp32c3
+            board_name: ESP32-C3
+          - sketch: PocketArcade
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: FileExplorer
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: OLED/OLED_Demoscene
+            fqbn: esp32:esp32:esp32
+            board_name: ESP32
+          - sketch: MacroPadBLE
+            fqbn: esp32:esp32:esp32:PartitionScheme=huge_app
+            board_name: ESP32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: latest
+      - name: Configure Arduino CLI & install ESP32 core + libs
+        run: |
+          arduino-cli config init --defaults
+          arduino-cli config set board_manager.additional_urls "https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json"
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "Keypad"
+      - name: Compile ${{ matrix.sketch }}
+        run: arduino-cli compile --fqbn "${{ matrix.fqbn }}" "./${{ matrix.sketch }}"

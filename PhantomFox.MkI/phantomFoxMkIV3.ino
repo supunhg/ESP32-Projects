@@ -11,7 +11,7 @@
 #include "esp_wifi_types.h"
 
 // Device configuration and version info
-#define FIRMWARE_VERSION "v2.3.0"
+#define FIRMWARE_VERSION "v2.3.1"
 #define DEVICE_NAME "PhantomFox Mk.I"
 #define BUILD_DATE __DATE__
 #define BUILD_TIME __TIME__
@@ -165,9 +165,24 @@ FileEntry fileEntries[20];
 int fileCount = 0;
 String currentPath = "/";
 
-// WiFi handshake capture functionality
+static String sanitizeFileName(String s) {
+	s.replace(":", "");
+	s.replace("/", "");
+	s.replace("\\", "");
+	return s;
+}
+
+static String extractBaseName(const char* raw) {
+	if (!raw) return String("");
+	String s(raw);
+	int slash = s.lastIndexOf('/');
+	if (slash >= 0 && slash < (int)s.length() - 1) return s.substring(slash + 1);
+	return s;
+}
+
+// WiFi passive capture counter (updated safely without SD I/O in callback)
 bool captureHandshake = false;
-int handshakePackets = 0;
+volatile uint32_t handshakePackets = 0;
 
 bool handshakeCaptured = false;
 File handshakeFile;
@@ -589,9 +604,10 @@ void listFiles() {
 	fileCount = 0;
 	File file = root.openNextFile();
 	while (file && fileCount < 20) {
-		fileEntries[fileCount].name = file.name();
+		fileEntries[fileCount].name = extractBaseName(file.name());
 		fileEntries[fileCount].isDirectory = file.isDirectory();
 		fileCount++;
+		file.close();
 		file = root.openNextFile();
 	}
 	root.close();
@@ -676,7 +692,9 @@ void listFiles() {
 				break;
 			case 'R': 
 				{
+					if (fileCount == 0) break;
 					int selectedIndex = currentPage * MAX_DISPLAY_ITEMS + selectedItem;
+					if (selectedIndex < 0 || selectedIndex >= fileCount) break;
 					if (fileEntries[selectedIndex].isDirectory) {
 						// Enter selected directory
 						currentPath += fileEntries[selectedIndex].name + "/";
@@ -696,9 +714,10 @@ void listFiles() {
 						fileCount = 0;
 						file = root.openNextFile();
 						while (file && fileCount < 20) {
-							fileEntries[fileCount].name = file.name();
+							fileEntries[fileCount].name = extractBaseName(file.name());
 							fileEntries[fileCount].isDirectory = file.isDirectory();
 							fileCount++;
+							file.close();
 							file = root.openNextFile();
 						}
 						root.close();
@@ -936,24 +955,26 @@ void performDeauthAttack(bool captureHandshakeMode) {
 }
 
 void convertToHccapx(String bssid) {
-	File pcapFile = SD.open("/handshakes/" + bssid + ".pcap");
-	File hccapxFile = SD.open("/handshakes/" + bssid + ".hccapx", FILE_WRITE);
+	String safeId = sanitizeFileName(bssid);
+	File pcapFile = SD.open("/handshakes/" + safeId + ".pcap");
+	File hccapxFile = SD.open("/handshakes/" + safeId + ".hccapx", FILE_WRITE);
 	
 	if (pcapFile && hccapxFile) {
-		// Basic conversion logic - real implementation would parse EAPOL packets
+		// Placeholder stub: full EAPOL-to-hccapx conversion belongs in offline tools
 		uint8_t hccapxHeader[32] = {0};
 		pcapFile.read(hccapxHeader, 32);
 		hccapxFile.write(hccapxHeader, 32);
 		
 		pcapFile.close();
 		hccapxFile.close();
+	}
 }
 
 void setupPacketCapture() {
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
 	esp_wifi_init(&cfg);
 	esp_wifi_set_storage(WIFI_STORAGE_RAM);
-	esp_wifi_set_mode(WIFI_MODE_NULL);	// Required for monitor mode
+	esp_wifi_set_mode(WIFI_MODE_NULL);	// Required for passive monitor mode
 	esp_wifi_start();
 	
 	// Set to same channel as target network
@@ -965,24 +986,12 @@ void setupPacketCapture() {
 }
 
 void wifiSnifferCallback(void* buf, wifi_promiscuous_pkt_type_t type) {
-	wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)buf;
-	wifi_pkt_rx_ctrl_t ctrl = (wifi_pkt_rx_ctrl_t)pkt->rx_ctrl;
-	
-	// Look for EAPOL packets (handshake data)
-	if (type == WIFI_PKT_MGMT && pkt->payload[0] == 0x80) {
-		// Verify packet is from target network
-		if (memcmp(pkt->payload + 4, selectedBSSID.c_str(), 6) == 0) {
-			if (!handshakeCaptured) {
-				handshakeFile = SD.open("/handshakes/" + selectedBSSID + ".pcap", FILE_WRITE);
-				handshakeCaptured = true;
-			}
-			
-			if (handshakeFile) {
-				// Save packet in PCAP format
-				writePCAPHeader(handshakeFile, pkt, ctrl.sig_len);
-				handshakePackets++;
-			}
-		}
+	// NOTE: Never perform SD card I/O inside the WiFi RX callback context;
+	// doing so causes Guru Meditation / watchdog panics on ESP32.
+	// Track management frames passively with a volatile counter only.
+	(void)buf;
+	if (type == WIFI_PKT_MGMT) {
+		handshakePackets++;
 	}
 }
 
@@ -1040,6 +1049,13 @@ void handleMenuNavigation() {
 			if (key == 'L') currentState = MAIN_MENU;
 			break;
 
+		case PENTEST_SUITE:
+			if (key == 'U' && selectedItem > 0) selectedItem--;
+			if (key == 'D' && selectedItem < PENTEST_SIZE - 1) selectedItem++;
+			if (key == 'R') {
+				previousState = currentState;
+				currentState = pentestItems[selectedItem].state;
+				selectedItem = 0;
 			}
 			if (key == 'L') currentState = MAIN_MENU;
 			break;
@@ -1132,7 +1148,7 @@ void setup() {
 	display.clearDisplay();
 	display.setCursor(0, 0);
 	display.println(F("PhantomFox"));
-	display.println(F("v2.3.0"));
+	display.println(F(FIRMWARE_VERSION));
 	display.display();
 	delay(1000);
 	

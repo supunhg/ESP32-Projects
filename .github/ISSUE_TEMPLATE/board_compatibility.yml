@@ -1,0 +1,33 @@
+name: Board Compatibility Report
+description: Report test results on an ESP32 variant (S2, S3, C3, C6, H2, XIAO, etc.)
+title: "[Compat]: "
+labels: ["compatibility"]
+body:
+  - type: input
+    id: board
+    attributes:
+      label: Exact Board Name
+      placeholder: "e.g. Seeed XIAO ESP32-S3, LOLIN C3 Mini"
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: Project(s) Tested
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Result
+      options:
+        - Works out of the box
+        - Works with pin overrides
+        - Compile error
+        - Runtime issue
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Pin overrides, OLED driver, Arduino Core version, or BoardDoctor JSON

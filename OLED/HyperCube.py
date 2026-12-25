@@ -1,137 +1,162 @@
-import machine
+"""
+HyperCube.py - v2.0.0 - 4D Tesseract Visualization for MicroPython OLEDs
+
+Upgrades in v2.0:
+- Fixed broken FPS counter (uses ticks_diff EMA instead of 1/uptime!)
+- Cross-chip board detection + I2C address auto-scan (0x3C / 0x3D)
+- Works with bundled ssd1306_compat.py (no external mip install needed!)
+- Proper depth-based perspective + screen bounds clipping
+- Optional BOOT button cycles presets (normal / hyper / glitch / paused)
+- Clean KeyboardInterrupt shutdown
+"""
+
 import math
-import time
 import random
-from ssd1306 import SSD1306_I2C
+import sys
+import time
 
-# Initialize OLED
-i2c = machine.I2C(scl=machine.Pin(22), sda=machine.Pin(21))
-oled = SSD1306_I2C(128, 64, i2c)
+# Allow importing helpers from ./lib when copied to ESP32 root
+for _p in ("/lib", "lib"):
+    if _p not in sys.path:
+        sys.path.append(_p)
 
-# Hypercube (4D cube) vertices (16 vertices in 4D space)
-vertices = []
-for x in [-1, 1]:
-    for y in [-1, 1]:
-        for z in [-1, 1]:
-            for w in [-1, 1]:
-                vertices.append([x, y, z, w])
+from board_pins import init_oled, init_button
 
-# Edges connecting the vertices (32 edges in 4D space)
-edges = []
-for i in range(16):
-    for j in range(i+1, 16):
-        if sum(1 for a, b in zip(vertices[i], vertices[j]) if a != b) == 1:
-            edges.append((i, j))
+# Initialize display & optional BOOT button
+oled, i2c, addr, chip = init_oled(128, 64, driver="auto")
+btn = init_button()
+print("HyperCube v2.0 ready on {} (OLED @ 0x{:02X})".format(chip, addr))
 
-# 3D projection matrix
-def project_4d_to_3d(point_4d, distance):
-    x, y, z, w = point_4d
-    factor = distance / (distance - w)
-    return [x * factor, y * factor, z * factor]
+# 16 vertices of a 4D hypercube (tesseract)
+VERTICES = [
+    (x, y, z, w)
+    for x in (-1, 1)
+    for y in (-1, 1)
+    for z in (-1, 1)
+    for w in (-1, 1)
+]
 
-def project_3d_to_2d(point_3d, distance):
-    x, y, z = point_3d
-    factor = distance / (distance - z)
-    return [x * factor, y * factor]
+# 32 edges connecting vertices that differ in exactly one coordinate
+EDGES = [
+    (i, j)
+    for i in range(16)
+    for j in range(i + 1, 16)
+    if sum(1 for a, b in zip(VERTICES[i], VERTICES[j]) if a != b) == 1
+]
 
-# Rotation matrices for 4D
-def rotate_4d(point, angle_xy, angle_xz, angle_xw, angle_yz, angle_yw, angle_zw):
-    x, y, z, w = point
-    
-    # XY rotation
-    s, c = math.sin(angle_xy), math.cos(angle_xy)
-    x, y = x * c - y * s, x * s + y * c
-    
-    # XZ rotation
-    s, c = math.sin(angle_xz), math.cos(angle_xz)
-    x, z = x * c - z * s, x * s + z * c
-    
-    # XW rotation
-    s, c = math.sin(angle_xw), math.cos(angle_xw)
-    x, w = x * c - w * s, x * s + w * c
-    
-    # YZ rotation
-    s, c = math.sin(angle_yz), math.cos(angle_yz)
-    y, z = y * c - z * s, y * s + z * c
-    
-    # YW rotation
-    s, c = math.sin(angle_yw), math.cos(angle_yw)
-    y, w = y * c - w * s, y * s + w * c
-    
-    # ZW rotation
-    s, c = math.sin(angle_zw), math.cos(angle_zw)
-    z, w = z * c - w * s, z * s + w * c
-    
-    return [x, y, z, w]
+# Particle field in 3D space
+particles = [
+    [
+        random.uniform(-2.0, 2.0),
+        random.uniform(-2.0, 2.0),
+        random.uniform(-2.0, 2.0),
+        random.uniform(-0.025, 0.025),
+        random.uniform(-0.025, 0.025),
+        random.uniform(-0.025, 0.025),
+        random.randint(40, 160),
+    ]
+    for _ in range(24)
+]
 
-# Particle system
-particles = []
-for _ in range(20):
-    particles.append({
-        'x': random.uniform(-2, 2),
-        'y': random.uniform(-2, 2),
-        'z': random.uniform(-2, 2),
-        'vx': random.uniform(-0.02, 0.02),
-        'vy': random.uniform(-0.02, 0.02),
-        'vz': random.uniform(-0.02, 0.02),
-        'life': random.randint(50, 200)
-    })
+MODES = ("NORMAL", "HYPER", "GLITCH", "HOLD")
+mode_idx = 0
+last_btn_ms = 0
 
-# Animation loop
-angle = 0
-while True:
+angle = 0.0
+fps_ema = 0.0
+last_frame = time.ticks_ms()
+
+try:
+    while True:
+        now = time.ticks_ms()
+        dt_ms = time.ticks_diff(now, last_frame)
+        last_frame = now
+        if dt_ms > 0:
+            inst_fps = 1000.0 / dt_ms
+            fps_ema = inst_fps if fps_ema == 0.0 else (fps_ema * 0.85 + inst_fps * 0.15)
+
+        # Debounced BOOT button cycles speed/effect mode
+        if btn.value() == 0 and time.ticks_diff(now, last_btn_ms) > 280:
+            last_btn_ms = now
+            mode_idx = (mode_idx + 1) % len(MODES)
+
+        mode = MODES[mode_idx]
+        oled.fill(0)
+
+        # Ambient particles
+        for p in particles:
+            p[0] += p[3]
+            p[1] += p[4]
+            p[2] += p[5]
+            p[6] -= 1
+            if p[6] <= 0 or abs(p[0]) > 3.0 or abs(p[1]) > 3.0 or abs(p[2]) > 3.0:
+                p[0] = random.uniform(-1.2, 1.2)
+                p[1] = random.uniform(-1.2, 1.2)
+                p[2] = random.uniform(-1.2, 1.2)
+                p[6] = random.randint(40, 160)
+            fz = 3.2 / (3.2 - p[2] * 0.6)
+            px = int(64 + p[0] * fz * 26)
+            py = int(32 + p[1] * fz * 26)
+            if 0 <= px < 128 and 0 <= py < 64:
+                oled.pixel(px, py, 1)
+
+        # Advance rotation
+        if mode == "HYPER":
+            angle += 0.075
+        elif mode == "HOLD":
+            pass
+        else:
+            angle += 0.03
+
+        s_xy, c_xy = math.sin(angle), math.cos(angle)
+        s_xw, c_xw = math.sin(angle * 0.7), math.cos(angle * 0.7)
+        s_zw, c_zw = math.sin(angle * 0.5), math.cos(angle * 0.5)
+
+        projected = []
+        for x, y, z, w in VERTICES:
+            # XY plane rotation
+            x, y = x * c_xy - y * s_xy, x * s_xy + y * c_xy
+            # XW plane rotation (the "inside-out" 4D morph!)
+            x, w = x * c_xw - w * s_xw, x * s_xw + w * c_xw
+            # ZW plane rotation
+            z, w = z * c_zw - w * s_zw, z * s_zw + w * c_zw
+
+            # 4D -> 3D -> 2D perspective projection
+            d4 = 2.8 / (2.8 - w)
+            x3, y3, z3 = x * d4, y * d4, z * d4
+            d3 = 3.4 / (3.4 - z3)
+            sx = int(64 + x3 * d3 * 22)
+            sy = int(33 + y3 * d3 * 22)
+            projected.append((sx, sy))
+
+        # Draw edges
+        for i, j in EDGES:
+            x1, y1 = projected[i]
+            x2, y2 = projected[j]
+            oled.line(x1, y1, x2, y2, 1)
+
+        # Highlight vertices with tiny dots for crisp 3D depth feel
+        for sx, sy in projected:
+            if 0 <= sx < 127 and 0 <= sy < 63:
+                oled.pixel(sx, sy, 1)
+                oled.pixel(sx + 1, sy, 1)
+
+        # Glitch scanlines when in GLITCH mode (or rare subtle flash in NORMAL)
+        if mode == "GLITCH" and random.random() < 0.35:
+            for _ in range(8):
+                gx = random.randint(0, 118)
+                gy = random.randint(0, 63)
+                oled.hline(gx, gy, random.randint(4, 14), 1)
+        elif mode == "NORMAL" and random.random() < 0.03:
+            gy = random.randint(10, 60)
+            oled.hline(random.randint(0, 90), gy, random.randint(6, 18), 1)
+
+        # Minimal HUD
+        oled.text("{:2d}FPS".format(int(fps_ema)), 0, 0)
+        oled.text(mode, 128 - len(mode) * 8, 0)
+        oled.show()
+except KeyboardInterrupt:
     oled.fill(0)
-    
-    # Update particles
-    for p in particles:
-        p['x'] += p['vx']
-        p['y'] += p['vy']
-        p['z'] += p['vz']
-        p['life'] -= 1
-        
-        if p['life'] <= 0 or abs(p['x']) > 3 or abs(p['y']) > 3 or abs(p['z']) > 3:
-            p.update({
-                'x': random.uniform(-1, 1),
-                'y': random.uniform(-1, 1),
-                'z': random.uniform(-1, 1),
-                'vx': random.uniform(-0.02, 0.02),
-                'vy': random.uniform(-0.02, 0.02),
-                'vz': random.uniform(-0.02, 0.02),
-                'life': random.randint(50, 200)
-            })
-        
-        # Project and draw particles
-        proj_3d = project_4d_to_3d([p['x'], p['y'], p['z'], 0], 3)
-        proj_2d = project_3d_to_2d(proj_3d, 3)
-        x = int(64 + proj_2d[0] * 30)
-        y = int(32 + proj_2d[1] * 30)
-        if 0 <= x < 128 and 0 <= y < 64:
-            oled.pixel(x, y, 1)
-    
-    # Rotate and project hypercube
-    angle += 0.02
-    rotated = [rotate_4d(v, angle, angle*0.7, angle*0.5, angle*1.1, angle*0.9, angle*1.3) for v in vertices]
-    projected_3d = [project_4d_to_3d(v, 3) for v in rotated]
-    projected_2d = [project_3d_to_2d(p, 3) for p in projected_3d]
-    
-    # Draw hypercube edges
-    for i, j in edges:
-        x1, y1 = projected_2d[i]
-        x2, y2 = projected_2d[j]
-        x1, y1 = int(64 + x1 * 30), int(32 + y1 * 30)
-        x2, y2 = int(64 + x2 * 30), int(32 + y2 * 30)
-        oled.line(x1, y1, x2, y2, 1)
-    
-    # Add FPS counter
-    fps = int(1 / (time.ticks_ms() / 1000)) if time.ticks_ms() > 0 else 0
-    oled.text(f"FPS: {fps}", 0, 0)
-    
-    # Add glitch effect occasionally
-    if random.random() < 0.05:
-        for _ in range(10):
-            x = random.randint(0, 127)
-            y = random.randint(0, 63)
-            oled.line(x, y, x+random.randint(1,5), y+random.randint(1,5), 1)
-    
+    oled.text("HyperCube Off", 12, 28)
     oled.show()
-    time.sleep(0.01)
+    print("Stopped cleanly.")

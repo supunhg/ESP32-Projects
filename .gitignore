@@ -1,1 +1,12 @@
-.venv
+.venv/
+.pio/
+.vscode/
+build/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

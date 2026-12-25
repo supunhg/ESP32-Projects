@@ -12,6 +12,20 @@ This changelog documents the evolution of the PhantomFox Mk.I firmware from its 
 
 ---
 
+## [v2.3.1] - 2026-12-25 (Compilation & Stability Hotfix)
+
+### Fixed
+- **Missing closing brace** in `convertToHccapx()` that prevented compilation.
+- **Missing `case PENTEST_SUITE:` label** (and stray brace) in `handleMenuNavigation()`.
+- **ISR/WiFi RX callback crash fix**: Removed `SD.open()` / `file.write()` calls inside `wifiSnifferCallback()` (unsafe in WiFi driver context; replaced with volatile frame counter).
+- **FAT32 filename safety**: Stripped colons (`:`) from BSSID strings before constructing SD file paths.
+- **Bounds checks & Arduino Core 2.x/3.x path normalization**: Added `extractBaseName()` and empty-list guards in `listFiles()`, and properly closed `File` handles during directory scanning.
+- Updated firmware version banner to read `FIRMWARE_VERSION` macro dynamically.
+
+> **Policy Note**: PhantomFox Mk.I is maintained strictly as an archived educational reference for authorized lab testing. Active wireless diagnostic development has moved to the defensive [`WiFiSpectrumAnalyzer`](../WiFiSpectrumAnalyzer/) project.
+
+---
+
 ## [v2.3.0] - 2025-07-20 (phantomFoxMkIV3.ino)
 
 ### 🚀 Added

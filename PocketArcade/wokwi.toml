@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "../.pio/build/pocket_arcade_wokwi/firmware.bin"
+elf = "../.pio/build/pocket_arcade_wokwi/firmware.elf"

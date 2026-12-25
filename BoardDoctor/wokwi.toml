@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "../.pio/build/board_doctor_esp32dev/firmware.bin"
+elf = "../.pio/build/board_doctor_esp32dev/firmware.elf"

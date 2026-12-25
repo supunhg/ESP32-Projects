@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a crash, compile error, or runtime issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue and steps to reproduce.
+    validations:
+      required: true
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - BoardDoctor
+        - WiFiSpectrumAnalyzer
+        - PocketArcade
+        - TelemetryHub
+        - MacroPadBLE
+        - FileExplorer
+        - OLED Demoscene / HyperCube
+        - PhantomFox.MkI
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: BoardDoctor JSON Report (or Board/Core Version)
+      description: Flash BoardDoctor, run `json` in Serial Monitor (115200 baud), and paste below!
+      placeholder: '{"target":"ESP32","chip":"ESP32-D0WD-V3",...}'
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Compiler / Serial Output
+      render: text

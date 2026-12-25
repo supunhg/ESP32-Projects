@@ -1,8 +1,33 @@
 # 📋 ESP32 Projects Library - CHANGELOG
 
-> **Current Version**: v3.1.0 | **Last Updated**: July 20, 2025  
-> **Project**: Comprehensive ESP32 Development Library  
-> **Structure**: Multi-Project Repository with Individual Project Folders
+> **Current Version**: v4.0.0 | **Last Updated**: December 25, 2026  
+> **Project**: Cross-Chip ESP32 Development Library (Arduino v2/v3, PlatformIO, MicroPython)  
+> **Structure**: Multi-Project Repository with Shared Compatibility Layer, CI & Wokwi
+
+---
+
+## [v4.0.0] - 2026-12-25 - Cross-Chip Compatibility & New Projects
+
+### Added (5 New Projects)
+- **BoardDoctor** (`C++`, `MicroPython`, `Wokwi`): Hardware diagnostic CLI, 28+ module I2C identifier, MicroSD R/W benchmark, WiFi radio check, ADC1 jitter check, CPU benchmark, and JSON export.
+- **WiFiSpectrumAnalyzer**: Passive 2.4 GHz channel overlap radar with offline dark-mode web UI, best-channel recommendation (1/6/11), security summary (0-100), JSON API, CSV export, and optional 3-page OLED UI.
+- **PocketArcade** (`Wokwi`): 5-in-1 OLED mini-game console (Snake, Pong, Flappy Fox, Breakout, Astro Run) with persistent NVS high scores, optional buzzer audio, hold-key keypad polling, and Serial WASD input.
+- **TelemetryHub**: Offline IoT environment and system dashboard with live SVG sparklines, dependency-free AHT20 driver, `[SIM]` demo mode, NVS alert thresholds, and CSV download.
+- **MacroPadBLE**: Native BLE HID macro deck (Media, Coding, Browser, Stream F13-F16 profiles) using ESP32's built-in `BLEHIDDevice` for Arduino-ESP32 v2.x and v3.x.
+
+### Upgraded Existing Projects
+- **FileExplorer v2.0**: Subdirectory navigation, folders-first sorting, scrollable text viewer, binary HEX dump, file info, create/delete with confirm, empty-SD crash fix, auto OLED detection, Serial fallback, and Wokwi files.
+- **OLED v2.0**:
+  - `HyperCube.py`: Fixed broken FPS counter (`ticks_diff` EMA), added `board_pins.py`, bundled `ssd1306_compat.py` (SSD1306 & SH1106), and BOOT mode toggle.
+  - Added `DemosceneSuite.py` (6 MicroPython scenes) and `OLED_Demoscene.ino` (C++ visualizer with Boids flocking + Wokwi files).
+- **PhantomFox Mk.I v2.3.1 (Hotfix)**: Fixed missing brace in `convertToHccapx()`, restored missing `case PENTEST_SUITE:` label, removed unsafe SD I/O from WiFi RX callback, sanitized FAT32 filenames, added empty-list guards, and fixed a missing closing brace in `phantomFoxMkIV2.ino`.
+
+### Architecture & Tooling
+- Added `common/esp32_board_config.h` (ESP32, S2, S3, C3, C6, H2 + Arduino-ESP32 v2/v3 macros) and `common/micropython/{board_pins.py,ssd1306_compat.py}`.
+- Added root `platformio.ini` multi-board config (including Wokwi button-mode targets).
+- Added `tools/sync_common.py` for header syncing and C++/Python/JSON/Markdown validation.
+- Added GitHub Actions CI (`.github/workflows/ci.yml`), issue/PR templates, `LICENSE` (MIT), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, SVG banner/wiring diagrams, and `docs/` guides.
+- Added `Extras/MicroPython/README.md` with SHA-256 hash and per-chip `esptool` flashing commands.
 
 ---
 

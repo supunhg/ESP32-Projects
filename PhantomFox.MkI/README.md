@@ -72,12 +72,13 @@ For detailed version history, migration guides, and complete changelog, see: **[
 - Basic penetration testing tools
 - File system integration
 
-### v2.3.0 - Advanced Features (Current)
-- Complete file explorer with SD card support
-- Evil Twin attack with credential capture
-- Handshake capture and PCAP generation
-- Enhanced user interface and navigation
-- Robust error handling and display recovery
+### v2.3.1 - Compilation & Stability Hotfix (Current)
+- Fixed syntax errors in `phantomFoxMkIV3.ino` (`convertToHccapx` missing brace & missing `case PENTEST_SUITE:` label)
+- Removed unsafe `SD.open()`/`file.write()` inside WiFi promiscuous RX callback
+- Sanitized FAT32 filenames (removed `:` from BSSID paths) and normalized `entry.name()` across Arduino-ESP32 v2.x & v3.x
+- Added empty-directory bounds checks and proper `File::close()` calls in directory scan loop
+
+> For a passive WiFi scanner and channel congestion tool with a local web UI, see [WiFiSpectrumAnalyzer](../WiFiSpectrumAnalyzer/).
 
 ## 🚀 Getting Started
 

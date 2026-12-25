@@ -1,0 +1,30 @@
+name: New Project Proposal
+description: Suggest or contribute a new ESP32 project
+title: "[Project]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Project Name
+    validations:
+      required: true
+  - type: textarea
+    id: desc
+    attributes:
+      label: What does it do & why is it awesome?
+    validations:
+      required: true
+  - type: textarea
+    id: hw
+    attributes:
+      label: Hardware Required
+      placeholder: "e.g. Bare ESP32, optional SSD1306 OLED"
+  - type: dropdown
+    id: stack
+    attributes:
+      label: Framework
+      options:
+        - Arduino C++ / PlatformIO
+        - MicroPython
+        - Both

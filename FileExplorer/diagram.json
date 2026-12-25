@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "author": "Supun Hewagamage",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-ssd1306", "id": "oled", "top": -115, "left": 140, "attrs": { "i2cAddress": "0x3c" } },
+    { "type": "wokwi-microsd-card", "id": "sd", "top": 30, "left": 190, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btnU", "top": 30, "left": -150, "attrs": { "color": "green", "label": "UP" } },
+    { "type": "wokwi-pushbutton", "id": "btnD", "top": 120, "left": -150, "attrs": { "color": "yellow", "label": "DOWN" } },
+    { "type": "wokwi-pushbutton", "id": "btnL", "top": 75, "left": -220, "attrs": { "color": "red", "label": "LEFT" } },
+    { "type": "wokwi-pushbutton", "id": "btnR", "top": 75, "left": -80, "attrs": { "color": "blue", "label": "RIGHT" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "oled:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "oled:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "oled:SDA", "esp:21", "green", [ "v0" ] ],
+    [ "oled:SCL", "esp:22", "blue", [ "v0" ] ],
+    [ "sd:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "sd:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "sd:CS", "esp:5", "orange", [ "v0" ] ],
+    [ "sd:DI", "esp:23", "yellow", [ "v0" ] ],
+    [ "sd:DO", "esp:19", "purple", [ "v0" ] ],
+    [ "sd:SCK", "esp:18", "cyan", [ "v0" ] ],
+    [ "btnU:1.r", "esp:26", "green", [ "v0" ] ],
+    [ "btnU:2.r", "esp:GND.1", "black", [ "v0" ] ],
+    [ "btnD:1.r", "esp:27", "gold", [ "v0" ] ],
+    [ "btnD:2.r", "esp:GND.1", "black", [ "v0" ] ],
+    [ "btnL:1.r", "esp:32", "red", [ "v0" ] ],
+    [ "btnL:2.r", "esp:GND.1", "black", [ "v0" ] ],
+    [ "btnR:1.r", "esp:33", "blue", [ "v0" ] ],
+    [ "btnR:2.r", "esp:GND.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

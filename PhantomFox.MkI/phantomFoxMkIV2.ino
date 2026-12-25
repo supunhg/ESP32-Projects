@@ -387,6 +387,7 @@ void performWiFiScan() {
 		delay(2000);
 		currentState = NETWORK_TOOLS;
 		return;
+	}
 	
 	int currentPage = 0;
 	int totalPages = (networkCount + MAX_DISPLAY_ITEMS - 1) / MAX_DISPLAY_ITEMS;
